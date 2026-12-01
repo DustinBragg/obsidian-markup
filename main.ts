@@ -3,6 +3,16 @@ import { App, Editor, MarkdownView, Plugin, PluginSettingTab, Setting, Menu, set
 const NUM_COLORS = 5;
 const NUM_COMMANDS = NUM_COLORS*2;
 
+const MARKUP_ICON = "palette"
+const COLOR_ICON = "paintbrush";
+const HIGHLIGHT_ICON = "highlighter";
+const REMOVE_ICON = "remove-formatting";
+
+const MARKUP_STRING = "Markup"
+const COLOR_STRING = "Color with " + MARKUP_STRING
+const HIGHLIGHT_STRING = "Highlight with " + MARKUP_STRING
+const REMOVE_STRING = "Remove " + MARKUP_STRING + " formatting"
+
 interface markup_plugin_settings {
     Colors[NUM_COLORS]: [string, string]; // name, text color
     HighlightColors[NUM_COLORS]: [string, string, string]; // name, text color, background color
@@ -42,7 +52,7 @@ export default class MarkupPlugin extends Plugin {
             name: "Toggle bold status",
             editorCallback: () => {
                 this.BoldSelected = !this.BoldSelected;
-                new Notice("Markup: Bold status " + ((this.BoldSelected)? "ON" : "OFF"));
+                new Notice(MARKUP_STRING + ": Bold status " + ((this.BoldSelected)? "ON" : "OFF"));
             }
         });
         this.addCommand({
@@ -50,54 +60,87 @@ export default class MarkupPlugin extends Plugin {
             name: "Toggle italic status",
             editorCallback: () => {
                 this.ItalicSelected = !this.ItalicSelected;
-                new Notice("Markup: Italic status " + ((this.ItalicSelected)? "ON" : "OFF"));
+                new Notice(MARKUP_STRING + ": Italic status " + ((this.ItalicSelected)? "ON" : "OFF"));
             }
         });
 
-	this.RegisterCommands();
-	
-        // Colored Text
-        {
-            const ColorStatusBarItem = this.addStatusBarItem();
-            setIcon(ColorStatusBarItem, "palette");
-            setTooltip(ColorStatusBarItem,
-                       "Color selected text",
-                       { placement: "top" });
-            ColorStatusBarItem.classList.add("mod-clickable");
-            ColorStatusBarItem.addEventListener("click", this.OpenColorMenu);
-            ColorStatusBarItem.Plugin = this;
-        }
+	    this.RegisterCommands();
 
-        // Highlighted Text
-        {
-            const HighlightStatusBarItem = this.addStatusBarItem();
-            setIcon(HighlightStatusBarItem, "highlighter");
-            setTooltip(HighlightStatusBarItem,
-                       "Highlight selected text",
-                       { placement: "top" });
-            HighlightStatusBarItem.classList.add("mod-clickable");
-            HighlightStatusBarItem.addEventListener("click", this.OpenHighlightMenu);
-            HighlightStatusBarItem.Plugin = this;
-        }
+        // Context Menu
+        this.registerEvent(
+            this.app.workspace.on("editor-menu", (menu, editor, view) => {
 
-        // Remove markup
-        {
-            this.addCommand({
-                id: "markup-remove-markup",
-                name: "Remove markup from selected text",
-                editorCallback: () => {
-                    this.RemoveSelectedTextMarkup();
+                menu.addItem((MarkupMenu) => {
+                    MarkupMenu.setIcon(MARKUP_ICON);
+                    MarkupMenu.setTitle(MARKUP_STRING);
+
+                    const SubMenu = MarkupMenu.setSubmenu();
+                    this.AddBoldMenuItem(SubMenu, null);
+                    this.AddItalicMenuItem(SubMenu, null);
+                    SubMenu.addSeparator();
+                    this.AddColorMenuItems(SubMenu);
+                    SubMenu.addSeparator();
+                    this.AddHighlightMenuItems(SubMenu);
+                });
+                
+                if (editor.somethingSelected()) {
+                    menu.addItem((RemoveMarkup) => {
+                        RemoveMarkup
+                            .setTitle(REMOVE_STRING)
+                            .setIcon(REMOVE_ICON)
+                            .onClick(() => {
+                                this.RemoveSelectedTextMarkup();
+                            })
+                    });
                 }
-            });
+                
+            })
+        );   
+        
+        // Status Bar
+        {
 
-            const RemoveMarkupStatusBarItem = this.addStatusBarItem();
-            setIcon(RemoveMarkupStatusBarItem, "remove-formatting");
-            setTooltip(RemoveMarkupStatusBarItem,
-                       "Remove markup from selected text",
-                       { placement: "top" });
-            RemoveMarkupStatusBarItem.classList.add("mod-clickable");
-            RemoveMarkupStatusBarItem.addEventListener("click", this.OpenRemoveMarkupMenu);
-            RemoveMarkupStatusBarItem.Plugin = this;
+            // Colored Text
+            {
+                const ColorStatusBarItem = this.addStatusBarItem();
+                setIcon(ColorStatusBarItem, COLOR_ICON);
+                setTooltip(ColorStatusBarItem, COLOR_STRING,
+                           { placement: "top" });
+                ColorStatusBarItem.classList.add("mod-clickable");
+                ColorStatusBarItem.addEventListener("click", this.OpenColorMenu);
+                ColorStatusBarItem.Plugin = this;
+            }
+
+            // Highlighted Text
+            {
+                const HighlightStatusBarItem = this.addStatusBarItem();
+                setIcon(HighlightStatusBarItem, HIGHLIGHT_ICON);
+                setTooltip(HighlightStatusBarItem, HIGHLIGHT_STRING,
+                           { placement: "top" });
+                HighlightStatusBarItem.classList.add("mod-clickable");
+                HighlightStatusBarItem.addEventListener("click", this.OpenHighlightMenu);
+                HighlightStatusBarItem.Plugin = this;
+            }
+
+            // Remove markup
+            {
+                this.addCommand({
+                    id: "markup-remove-markup",
+                    name: REMOVE_STRING,
+                    editorCallback: () => {
+                        this.RemoveSelectedTextMarkup();
+                    }
+                });
+
+                const RemoveMarkupStatusBarItem = this.addStatusBarItem();
+                setIcon(RemoveMarkupStatusBarItem, REMOVE_ICON);
+                setTooltip(RemoveMarkupStatusBarItem, REMOVE_STRING,
+                           { placement: "top" });
+                RemoveMarkupStatusBarItem.classList.add("mod-clickable");
+                RemoveMarkupStatusBarItem.addEventListener("click", this.OpenRemoveMarkupMenu);
+                RemoveMarkupStatusBarItem.Plugin = this;
+            }
+
         }
 
         // This adds a settings tab so the user can configure various aspects of the plugin
@@ -118,32 +161,32 @@ export default class MarkupPlugin extends Plugin {
     }
 
     RegisterCommands() {
-	for (let CommandIndex = 0;
-	     CommandIndex < NUM_COMMANDS;
-	     ++CommandIndex) {
-	    if (this.CommandIDs[CommandIndex]) {
-		this.removeCommand(this.CommandIDs[CommandIndex]);
+	    for (let CommandIndex = 0;
+	         CommandIndex < NUM_COMMANDS;
+	         ++CommandIndex) {
+	        if (this.CommandIDs[CommandIndex]) {
+		        this.removeCommand(this.CommandIDs[CommandIndex]);
+	        }
 	    }
-	}
 
-	for (let ColorIndex = 0;
+	    for (let ColorIndex = 0;
              ColorIndex < NUM_COLORS;
              ++ColorIndex) {
             this.addCommand({
                 id: "markup-color-text-" + (ColorIndex + 1),
-                name: "Color selected text (" + this.Settings.Colors[ColorIndex][0] + ")",
+                name: COLOR_STRING + " (" + this.Settings.Colors[ColorIndex][0] + ")",
                 editorCallback: () => {
                     this.ColorSelectedText(this.Settings.Colors[ColorIndex]);
                 }
             });
         }
 
-	for (let HighlightIndex = 0;
+	    for (let HighlightIndex = 0;
              HighlightIndex < NUM_COLORS;
              ++HighlightIndex) {
             this.addCommand({
                 id: "markup-highlight-text-" + (HighlightIndex + 1),
-                name: "Highlight selected text (" + this.Settings.HighlightColors[HighlightIndex][0] + ")",
+                name: HIGHLIGHT_STRING + " (" + this.Settings.HighlightColors[HighlightIndex][0] + ")",
                 editorCallback: () => {
                     this.HighlightSelectedText(this.Settings.HighlightColors[HighlightIndex]);
                 }
@@ -158,16 +201,16 @@ export default class MarkupPlugin extends Plugin {
             return null;
         }
 
-	if (!Workspace.activeEditor) {
-	    return null;
-	}
+	    if (!Workspace.activeEditor) {
+	        return null;
+	    }
 
-	const EditorObj = Workspace.activeEditor.editMode.editor;
-	if (!EditorObj) {
-	    return null;
-	}
+	    const EditorObj = Workspace.activeEditor.editMode.editor;
+	    if (!EditorObj) {
+	        return null;
+	    }
 
-	return EditorObj;
+	    return EditorObj;
     }
 
     GetSelectionPositions()
@@ -197,44 +240,44 @@ export default class MarkupPlugin extends Plugin {
         if (!EditorV.somethingSelected()) {
             return;
         }
-	
+	    
         // Our search queries
         const PrefixRegex = /<span style="[^"]*">/g;
         const PostfixRegex = "</span>";
 
         // Loop through our selections
-	let NewSelections = [];
-	for (let SelectionID = 0;
-	     SelectionID < EditorV.listSelections().length;
-	     ++SelectionID) {
+	    let NewSelections = [];
+	    for (let SelectionID = 0;
+	         SelectionID < EditorV.listSelections().length;
+	         ++SelectionID) {
             // Make sure this is even unmarkup-able
-	    const Selections = EditorV.listSelections();
-	    const ThisSelection = Selections[SelectionID];
-	    const Anchor = ThisSelection.anchor;
-	    const Head = ThisSelection.head;
-	    const From = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Head : Anchor;
-	    const To = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Anchor : Head;
+	        const Selections = EditorV.listSelections();
+	        const ThisSelection = Selections[SelectionID];
+	        const Anchor = ThisSelection.anchor;
+	        const Head = ThisSelection.head;
+	        const From = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Head : Anchor;
+	        const To = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Anchor : Head;
 
-	    const CurSelection = EditorV.getRange(From, To);
-	    const Hits = CurSelection.match(PrefixRegex);
-	    if (!Hits) {
-		return;
-	    }
-	    
-	    const NumHits = Hits.length;
-	    if (!NumHits) {
-		return;
-	    }
-	    
+	        const CurSelection = EditorV.getRange(From, To);
+	        const Hits = CurSelection.match(PrefixRegex);
+	        if (!Hits) {
+		        return;
+	        }
+	        
+	        const NumHits = Hits.length;
+	        if (!NumHits) {
+		        return;
+	        }
+	        
             // Demarkup the text
             const NewString = (CurSelection.replaceAll(PrefixRegex, "")).replaceAll(PostfixRegex, "");
             EditorV.replaceRange(NewString, From, To);
-	}
+	    }
     }
 
     MarkupSelectedText(ColorStr: string, HighlightStr: string)
     {
-	// Verify we have a selection
+	    // Verify we have a selection
         const EditorV = this.GetEditor();
         if (!EditorV) {
             return;
@@ -254,60 +297,60 @@ export default class MarkupPlugin extends Plugin {
         const ItalicStr = Italic? "font-style:italic;" : "";
         const StyleStr = ColorStr + HighlightStr + BoldStr + ItalicStr;
 
-	// Loop through our selections
-	for (let SelectionID = 0;
-	     SelectionID < EditorV.listSelections().length;
-	     ++SelectionID) {
-	    // Re-grab the current selections every loop, since replaceRange will move the text around
-	    const Selections = EditorV.listSelections();
-	    const ThisSelection = Selections[SelectionID];
-	    const Anchor = ThisSelection.anchor;
-	    const Head = ThisSelection.head;
-	    const From = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Head : Anchor;
-	    const To = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Anchor : Head;
+	    // Loop through our selections
+	    for (let SelectionID = 0;
+	         SelectionID < EditorV.listSelections().length;
+	         ++SelectionID) {
+	        // Re-grab the current selections every loop, since replaceRange will move the text around
+	        const Selections = EditorV.listSelections();
+	        const ThisSelection = Selections[SelectionID];
+	        const Anchor = ThisSelection.anchor;
+	        const Head = ThisSelection.head;
+	        const From = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Head : Anchor;
+	        const To = (Anchor.line > Head.line || Anchor.ch > Head.ch)? Anchor : Head;
 
             // Replace this selection
             const Prefix = "<span style=\"" + StyleStr + "\">";
             const CurSelection = EditorV.getRange(From, To);
             const Postfix = "</span>";
-	    EditorV.replaceRange(Prefix + CurSelection + Postfix, From, To);
-	}
+	        EditorV.replaceRange(Prefix + CurSelection + Postfix, From, To);
+	    }
 
         // Bump the cursor forward one if there is room
-	// This makes it so we don't have to see the markup after it is applied
-	let NewSelections = [];
-	const Selections = EditorV.listSelections();
-	for (let SelectionID = 0;
-	     SelectionID < Selections.length;
-	     ++SelectionID) {
-	    const ThisSelection = Selections[SelectionID];
+	    // This makes it so we don't have to see the markup after it is applied
+	    let NewSelections = [];
+	    const Selections = EditorV.listSelections();
+	    for (let SelectionID = 0;
+	         SelectionID < Selections.length;
+	         ++SelectionID) {
+	        const ThisSelection = Selections[SelectionID];
             const Head = ThisSelection.head;
-	    const CurP = Head.ch;
-	    let Line = Head.line;
+	        const CurP = Head.ch;
+	        let Line = Head.line;
             let NewP = (CurP >= EditorV.getLine(Line).length)? CurP : CurP + 1;
             if (NewP == CurP && Line != EditorV.lastLine()) { // We are at the end of the line, but there's one below us
-		NewP = 0;
-		++Line;
+		        NewP = 0;
+		        ++Line;
             }
-	    
-	    const NewHead = {ch: NewP, line: Line};
-	    NewSelections.push({anchor: NewHead, head: NewHead});
-	}
+	        
+	        const NewHead = {ch: NewP, line: Line};
+	        NewSelections.push({anchor: NewHead, head: NewHead});
+	    }
 
-	EditorV.setSelections(NewSelections, 0);
+	    EditorV.setSelections(NewSelections, 0);
     }
     
     ColorSelectedText(Color: string[])
     {
-	const ColorStr = "color:" + Color[1] + ";";
-	this.MarkupSelectedText(ColorStr, "");
+	    const ColorStr = "color:" + Color[1] + ";";
+	    this.MarkupSelectedText(ColorStr, "");
     }
 
     HighlightSelectedText(Colors: string[])
     {
-	const ColorStr = "color:" + Colors[1] + ";";
+	    const ColorStr = "color:" + Colors[1] + ";";
         const HighlightStr = "background:" + Colors[2] + "BB;";
-	this.MarkupSelectedText(ColorStr, HighlightStr);
+	    this.MarkupSelectedText(ColorStr, HighlightStr);
     }
 
     DoCheckboxItem(Event, Menu, Setting, Title, Icon)
@@ -315,162 +358,159 @@ export default class MarkupPlugin extends Plugin {
 
     }
 
-    OpenColorMenu(Event)
+    AddBoldMenuItem(ParentMenu, Event)
     {
-        const EditorV = this.Plugin.GetEditor();
-        if (!EditorV) {
-            return;
-        }
-        
-        const ColorMenu = new Menu();
-        var ItemID = 0;
-
-        ColorMenu.addItem((BoldElement) =>
+        const EditorV = this.GetEditor();
+        const EditorDOM = EditorV.containerEl;
+        ParentMenu.addItem((BoldElement) =>
             {
                 BoldElement
                     .setIcon("bold")
                     .setTitle("Bold")
-                    .setChecked(this.Plugin.BoldSelected)
+                    .setChecked(this.BoldSelected)
                     .onClick(() => {
-                        this.Plugin.BoldSelected = !this.Plugin.BoldSelected;
-                        BoldElement.setChecked(this.Plugin.BoldSelected);
-                        if (!this.Plugin.BoldSelected) {
+                        this.BoldSelected = !this.BoldSelected;
+                        BoldElement.setChecked(this.BoldSelected);
+                        if (!this.BoldSelected) {
                             // Workaround for a bug with checkmark toggling.
                             // If we uncheck, disown the icon element.
                             BoldElement.checkIconEl = null;
                         }
-                        ColorMenu.showAtMouseEvent(Event);  // Keep the menu open
+                        if (Event != null) { // Keep the menu open.
+                            if (ParentMenu.type == "Color") {
+                                this.OpenColorMenu(Event);
+                            } else {
+                                this.OpenHighlightMenu(Event);
+                            }
+                        }
                     })
             }
         );
-        ++ItemID;
+    }
 
-        ColorMenu.addItem((ItalicElement) =>
+    AddItalicMenuItem(ParentMenu, Event)
+    {
+        ParentMenu.addItem((ItalicElement) =>
             {
                 ItalicElement
                     .setIcon("italic")
                     .setTitle("Italic")
-                    .setChecked(this.Plugin.ItalicSelected)
+                    .setChecked(this.ItalicSelected)
                     .onClick(() => {
-                        this.Plugin.ItalicSelected = !this.Plugin.ItalicSelected;
-                        ItalicElement.setChecked(this.Plugin.ItalicSelected);
-                        if (!this.Plugin.ItalicSelected) {
+                        this.ItalicSelected = !this.ItalicSelected;
+                        ItalicElement.setChecked(this.ItalicSelected);
+                        if (!this.ItalicSelected) {
                             // Workaround for a bug with checkmark toggling.
                             // If we uncheck, disown the icon element.
                             ItalicElement.checkIconEl = null;
                         }
-                        ColorMenu.showAtMouseEvent(Event);  // Keep the menu open
+                        if (Event != null) { // Keep the menu open.
+                            if (ParentMenu.type == "Color") {
+                                this.OpenColorMenu(Event);
+                            } else {
+                                this.OpenHighlightMenu(Event);
+                            }
+                        }
                     })
             }
         );
-        ++ItemID;
+    }
 
-        ColorMenu.addSeparator();
-        ++ItemID;
+    AddColorMenuItems(ParentMenu)
+    {
+        const Editor = this.GetEditor();
+        if (Editor.somethingSelected()) {
+            
+            ParentMenu.addSeparator();
 
-        for (let ColorIndex = 0;
-             ColorIndex < NUM_COLORS;
-             ++ColorIndex) {
-            ColorMenu.addItem((ColorItem) =>
-                {
-                    ColorItem
-                        .setIcon("case-sensitive")
-                        .setTitle(this.Plugin.Settings.Colors[ColorIndex][0])
-                        .setChecked(false)
-                        .onClick(() => {
-                            this.Plugin.ColorSelectedText(this.Plugin.Settings.Colors[ColorIndex]);
-                            EditorV.focus();
-                        })
-                }
-            );
-            const ItemEl = ColorMenu.items[ItemID];
-            ItemEl.iconEl.style.color = this.Plugin.Settings.Colors[ColorIndex][1];
-            ++ItemID;
+            for (let ColorIndex = 0;
+                 ColorIndex < NUM_COLORS;
+                 ++ColorIndex) {
+                ParentMenu.addItem((ColorItem) =>
+                    {
+                        ColorItem
+                            .setIcon("case-sensitive")
+                            .setTitle(this.Settings.Colors[ColorIndex][0])
+                            .setChecked(false)
+                            .onClick(() => {
+                                this.ColorSelectedText(this.Settings.Colors[ColorIndex]);
+                                Editor.focus();
+                            })
+                        ColorItem.iconEl.style.color = this.Settings.Colors[ColorIndex][1];
+                    }
+                );
+            }
+            
         }
+    }
+    
+    AddHighlightMenuItems(ParentMenu)
+    {
+        const Editor = this.GetEditor();
+        if (Editor.somethingSelected()) {
+            
+            ParentMenu.addSeparator();
 
+            for (let HighlightIndex = 0;
+                 HighlightIndex < NUM_COLORS;
+                 ++HighlightIndex) {
+                ParentMenu.addItem((HighlightItem) =>
+                    {
+                        HighlightItem
+                            .setIcon("case-sensitive")
+                            .setTitle(this.Settings.HighlightColors[HighlightIndex][0])
+                            .setChecked(false)
+                            .onClick(() => {
+                                this.HighlightSelectedText(this.Settings.HighlightColors[HighlightIndex]);
+                                Editor.focus();
+                            });
+                        HighlightItem.iconEl.style.color = this.Settings.HighlightColors[HighlightIndex][1];
+                        HighlightItem.iconEl.style.backgroundColor = this.Settings.HighlightColors[HighlightIndex][2];
+                    }
+                );
+            }
+            
+        }
+    }
+
+    AddColorMenu(ParentMenu, Event)
+    {
+        const PluginV = this.Plugin ?? this;
+        PluginV.AddBoldMenuItem(ParentMenu, Event);
+        PluginV.AddItalicMenuItem(ParentMenu, Event);
+        PluginV.AddColorMenuItems(ParentMenu);        
+    }
+
+    AddHighlightMenu(ParentMenu, Event)
+    {
+        const PluginV = this.Plugin ?? this;
+        PluginV.AddBoldMenuItem(ParentMenu, Event);
+        PluginV.AddItalicMenuItem(ParentMenu, Event);
+        PluginV.AddHighlightMenuItems(ParentMenu);
+    }
+    
+    OpenColorMenu(Event)
+    {        
+        const PluginV = this.Plugin ?? this;
+        const ColorMenu = new Menu();
+        ColorMenu.type = "Color";
+        PluginV.AddColorMenu(ColorMenu, Event);
         ColorMenu.showAtMouseEvent(Event);
     }
 
     OpenHighlightMenu(Event)
     {
-        const EditorV = this.Plugin.GetEditor();
-        if (!EditorV) {
-            return;
-        }
-        
+        const PluginV = this.Plugin ?? this;
         const HighlightMenu = new Menu();
-        var ItemID = 0;
-
-        HighlightMenu.addItem((BoldElement) =>
-            {
-                BoldElement
-                    .setIcon("bold")
-                    .setTitle("Bold")
-                    .setChecked(this.Plugin.BoldSelected)
-                    .onClick(() => {
-                        this.Plugin.BoldSelected = !this.Plugin.BoldSelected;
-                        BoldElement.setChecked(this.Plugin.BoldSelected);
-                        if (!this.Plugin.BoldSelected) {
-                            // Workaround for a bug with checkmark toggling.
-                            // If we uncheck, disown the icon element.
-                            BoldElement.checkIconEl = null;
-                        }
-                        HighlightMenu.showAtMouseEvent(Event);  // Keep the menu open
-                    })
-            }
-        );
-        ++ItemID;
-
-        HighlightMenu.addItem((ItalicElement) =>
-            {
-                ItalicElement
-                    .setIcon("italic")
-                    .setTitle("Italic")
-                    .setChecked(this.Plugin.ItalicSelected)
-                    .onClick(() => {
-                        this.Plugin.ItalicSelected = !this.Plugin.ItalicSelected;
-                        ItalicElement.setChecked(this.Plugin.ItalicSelected);
-                        if (!this.Plugin.ItalicSelected) {
-                            // Workaround for a bug with checkmark toggling.
-                            // If we uncheck, disown the icon element.
-                            ItalicElement.checkIconEl = null;
-                        }
-                        HighlightMenu.showAtMouseEvent(Event);  // Keep the menu open
-                    })
-            }
-        );
-        ++ItemID;
-
-        HighlightMenu.addSeparator();
-        ++ItemID;
-
-        for (let HighlightIndex = 0;
-             HighlightIndex < NUM_COLORS;
-             ++HighlightIndex) {
-            HighlightMenu.addItem((HighlightItem) =>
-                {
-                    HighlightItem
-                        .setIcon("case-sensitive")
-                        .setTitle(this.Plugin.Settings.HighlightColors[HighlightIndex][0])
-                        .setChecked(false)
-                        .onClick(() => {
-                            this.Plugin.HighlightSelectedText(this.Plugin.Settings.HighlightColors[HighlightIndex]);
-                            EditorV.focus();
-                        })
-                }
-            );
-            const ItemEl = HighlightMenu.items[ItemID];
-            ItemEl.iconEl.style.color = this.Plugin.Settings.HighlightColors[HighlightIndex][1];
-            ItemEl.iconEl.style.backgroundColor = this.Plugin.Settings.HighlightColors[HighlightIndex][2];
-            ++ItemID;
-        }
-
+        HighlightMenu.type = "Highlight";
+        PluginV.AddHighlightMenu(HighlightMenu, Event);
         HighlightMenu.showAtMouseEvent(Event);
     }
 
     OpenRemoveMarkupMenu(Event)
     {
-        const EditorV = this.Plugin.GetEditor();
+        const PluginV = this.Plugin ?? this;
+        const EditorV = PluginV.GetEditor();
         if (!EditorV) {
             return;
         }
@@ -480,7 +520,7 @@ export default class MarkupPlugin extends Plugin {
         }
 
         EditorV.focus();
-        this.Plugin.RemoveSelectedTextMarkup();
+        PluginV.RemoveSelectedTextMarkup();
     }
 }
 
@@ -512,7 +552,7 @@ class MarkupSettingTab extends PluginSettingTab {
                     .addExtraButton((ExtraButton) =>
                         ExtraButton
                             .setIcon("rotate-ccw")
-			    .setTooltip("Restore default", { placement: "top" })
+			                .setTooltip("Restore default", { placement: "top" })
                             .onClick(async () => {
                                 this.PluginObj.Settings.Colors[ColorIndex] =
                                     DEFAULT_SETTINGS.Colors[ColorIndex];
@@ -526,10 +566,10 @@ class MarkupSettingTab extends PluginSettingTab {
                             .onChange(async (Value) => {
                                 this.PluginObj.Settings.Colors[ColorIndex][0] = Value;
                                 await this.PluginObj.saveSettings();
-				this.PluginObj.RegisterCommands();
+				                this.PluginObj.RegisterCommands();
                             })
                     )
-		    .addColorPicker((ColorPicker) =>
+		            .addColorPicker((ColorPicker) =>
                         ColorPicker
                             .setValue(this.PluginObj.Settings.Colors[ColorIndex][1])
                             .onChange(async (Value) => {
@@ -555,7 +595,7 @@ class MarkupSettingTab extends PluginSettingTab {
                     .addExtraButton((ExtraButton) =>
                         ExtraButton
                             .setIcon("rotate-ccw")
-			    .setTooltip("Restore default", { placement: "top" })
+			                .setTooltip("Restore default", { placement: "top" })
                             .onClick(async () => {
                                 this.PluginObj.Settings.HighlightColors[HighlightIndex] =
                                     DEFAULT_SETTINGS.HighlightColors[HighlightIndex]
@@ -569,7 +609,7 @@ class MarkupSettingTab extends PluginSettingTab {
                             .onChange(async (Value) => {
                                 this.PluginObj.Settings.HighlightColors[HighlightIndex][0] = Value;
                                 await this.PluginObj.saveSettings();
-				this.PluginObj.RegisterCommands();
+				                this.PluginObj.RegisterCommands();
                             })
                     )
                     .addColorPicker((HighlightPicker) =>
