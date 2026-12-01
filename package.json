@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-markup",
-	"version": "1.0.0",
+	"version": "2.0.0",
 	"description": "A plugin to change text color and highlight blocks of text.",
 	"main": "main.js",
 	"scripts": {
