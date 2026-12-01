@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView, Plugin, PluginSettingTab, Setting, Menu, setIcon, setTooltip } from "obsidian";
+import { App, Editor, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, Menu, setIcon, setTooltip } from "obsidian";
 
 const NUM_COLORS = 5;
 const NUM_COMMANDS = NUM_COLORS*2;
@@ -14,8 +14,8 @@ const HIGHLIGHT_STRING = "Highlight with " + MARKUP_STRING
 const REMOVE_STRING = "Remove " + MARKUP_STRING + " formatting"
 
 interface markup_plugin_settings {
-    Colors[NUM_COLORS]: [string, string]; // name, text color
-    HighlightColors[NUM_COLORS]: [string, string, string]; // name, text color, background color
+    Colors: [string, string][]; // name, text color
+    HighlightColors: [string, string, string][]; // name, text color, background color
 }
 
 const DEFAULT_SETTINGS: markup_plugin_settings = {
@@ -38,8 +38,8 @@ const DEFAULT_SETTINGS: markup_plugin_settings = {
 
 export default class MarkupPlugin extends Plugin {
     Settings: markup_plugin_settings;
-    BoldSelected: false;
-    ItalicSelected: false;
+    BoldSelected: boolean = false;
+    ItalicSelected: boolean = false;
 
     CommandIDs: string[] = new Array(NUM_COMMANDS).fill("");
     
@@ -74,7 +74,7 @@ export default class MarkupPlugin extends Plugin {
                     MarkupMenu.setIcon(MARKUP_ICON);
                     MarkupMenu.setTitle(MARKUP_STRING);
 
-                    const SubMenu = MarkupMenu.setSubmenu();
+                    const SubMenu = (MarkupMenu as any ).setSubmenu();
                     this.AddBoldMenuItem(SubMenu, null);
                     this.AddItalicMenuItem(SubMenu, null);
                     SubMenu.addSeparator();
@@ -108,7 +108,7 @@ export default class MarkupPlugin extends Plugin {
                            { placement: "top" });
                 ColorStatusBarItem.classList.add("mod-clickable");
                 ColorStatusBarItem.addEventListener("click", this.OpenColorMenu);
-                ColorStatusBarItem.Plugin = this;
+                (ColorStatusBarItem as any).Plugin = this;
             }
 
             // Highlighted Text
@@ -119,7 +119,7 @@ export default class MarkupPlugin extends Plugin {
                            { placement: "top" });
                 HighlightStatusBarItem.classList.add("mod-clickable");
                 HighlightStatusBarItem.addEventListener("click", this.OpenHighlightMenu);
-                HighlightStatusBarItem.Plugin = this;
+                (HighlightStatusBarItem as any).Plugin = this;
             }
 
             // Remove markup
@@ -138,7 +138,7 @@ export default class MarkupPlugin extends Plugin {
                            { placement: "top" });
                 RemoveMarkupStatusBarItem.classList.add("mod-clickable");
                 RemoveMarkupStatusBarItem.addEventListener("click", this.OpenRemoveMarkupMenu);
-                RemoveMarkupStatusBarItem.Plugin = this;
+                (RemoveMarkupStatusBarItem as any).Plugin = this;
             }
 
         }
@@ -202,10 +202,10 @@ export default class MarkupPlugin extends Plugin {
         }
 
 	    if (!Workspace.activeEditor) {
-	        return null;
-	    }
-
-	    const EditorObj = Workspace.activeEditor.editMode.editor;
+            return null;
+        }
+        
+	    const EditorObj = Workspace.activeEditor.editor;
 	    if (!EditorObj) {
 	        return null;
 	    }
@@ -353,15 +353,14 @@ export default class MarkupPlugin extends Plugin {
 	    this.MarkupSelectedText(ColorStr, HighlightStr);
     }
 
-    DoCheckboxItem(Event, Menu, Setting, Title, Icon)
-    {
-
-    }
-
-    AddBoldMenuItem(ParentMenu, Event)
+    AddBoldMenuItem(ParentMenu: Menu, Event: any)
     {
         const EditorV = this.GetEditor();
-        const EditorDOM = EditorV.containerEl;
+        if (EditorV == null) {
+            return;
+        }
+        
+        const EditorDOM = (EditorV as any).containerEl;
         ParentMenu.addItem((BoldElement) =>
             {
                 BoldElement
@@ -374,10 +373,10 @@ export default class MarkupPlugin extends Plugin {
                         if (!this.BoldSelected) {
                             // Workaround for a bug with checkmark toggling.
                             // If we uncheck, disown the icon element.
-                            BoldElement.checkIconEl = null;
+                            (BoldElement as any).checkIconEl = null;
                         }
                         if (Event != null) { // Keep the menu open.
-                            if (ParentMenu.type == "Color") {
+                            if ((ParentMenu as any).type == "Color") {
                                 this.OpenColorMenu(Event);
                             } else {
                                 this.OpenHighlightMenu(Event);
@@ -388,7 +387,7 @@ export default class MarkupPlugin extends Plugin {
         );
     }
 
-    AddItalicMenuItem(ParentMenu, Event)
+    AddItalicMenuItem(ParentMenu: Menu, Event: any)
     {
         ParentMenu.addItem((ItalicElement) =>
             {
@@ -402,10 +401,10 @@ export default class MarkupPlugin extends Plugin {
                         if (!this.ItalicSelected) {
                             // Workaround for a bug with checkmark toggling.
                             // If we uncheck, disown the icon element.
-                            ItalicElement.checkIconEl = null;
+                            (ItalicElement as any).checkIconEl = null;
                         }
                         if (Event != null) { // Keep the menu open.
-                            if (ParentMenu.type == "Color") {
+                            if ((ParentMenu as any).type == "Color") {
                                 this.OpenColorMenu(Event);
                             } else {
                                 this.OpenHighlightMenu(Event);
@@ -416,10 +415,10 @@ export default class MarkupPlugin extends Plugin {
         );
     }
 
-    AddColorMenuItems(ParentMenu)
+    AddColorMenuItems(ParentMenu: Menu)
     {
         const Editor = this.GetEditor();
-        if (Editor.somethingSelected()) {
+        if (Editor != null && Editor.somethingSelected()) {
             
             ParentMenu.addSeparator();
 
@@ -435,8 +434,8 @@ export default class MarkupPlugin extends Plugin {
                             .onClick(() => {
                                 this.ColorSelectedText(this.Settings.Colors[ColorIndex]);
                                 Editor.focus();
-                            })
-                        ColorItem.iconEl.style.color = this.Settings.Colors[ColorIndex][1];
+                            });
+                        (ColorItem as any).iconEl.style.color = this.Settings.Colors[ColorIndex][1];
                     }
                 );
             }
@@ -444,10 +443,10 @@ export default class MarkupPlugin extends Plugin {
         }
     }
     
-    AddHighlightMenuItems(ParentMenu)
+    AddHighlightMenuItems(ParentMenu: Menu)
     {
         const Editor = this.GetEditor();
-        if (Editor.somethingSelected()) {
+        if (Editor != null && Editor.somethingSelected()) {
             
             ParentMenu.addSeparator();
 
@@ -464,8 +463,8 @@ export default class MarkupPlugin extends Plugin {
                                 this.HighlightSelectedText(this.Settings.HighlightColors[HighlightIndex]);
                                 Editor.focus();
                             });
-                        HighlightItem.iconEl.style.color = this.Settings.HighlightColors[HighlightIndex][1];
-                        HighlightItem.iconEl.style.backgroundColor = this.Settings.HighlightColors[HighlightIndex][2];
+                        (HighlightItem as any).iconEl.style.color = this.Settings.HighlightColors[HighlightIndex][1];
+                        (HighlightItem as any).iconEl.style.backgroundColor = this.Settings.HighlightColors[HighlightIndex][2];
                     }
                 );
             }
@@ -473,43 +472,43 @@ export default class MarkupPlugin extends Plugin {
         }
     }
 
-    AddColorMenu(ParentMenu, Event)
+    AddColorMenu(ParentMenu: Menu, Event: any)
     {
-        const PluginV = this.Plugin ?? this;
-        PluginV.AddBoldMenuItem(ParentMenu, Event);
+        const PluginV = (this as any).Plugin ?? this;
+        (PluginV as any).AddBoldMenuItem(ParentMenu, Event);
         PluginV.AddItalicMenuItem(ParentMenu, Event);
         PluginV.AddColorMenuItems(ParentMenu);        
     }
 
-    AddHighlightMenu(ParentMenu, Event)
+    AddHighlightMenu(ParentMenu: Menu, Event: any)
     {
-        const PluginV = this.Plugin ?? this;
+        const PluginV = (this as any).Plugin ?? this;
         PluginV.AddBoldMenuItem(ParentMenu, Event);
         PluginV.AddItalicMenuItem(ParentMenu, Event);
         PluginV.AddHighlightMenuItems(ParentMenu);
     }
     
-    OpenColorMenu(Event)
+    OpenColorMenu(Event: any)
     {        
-        const PluginV = this.Plugin ?? this;
+        const PluginV = (this as any).Plugin ?? this;
         const ColorMenu = new Menu();
-        ColorMenu.type = "Color";
+        (ColorMenu as any).type = "Color";
         PluginV.AddColorMenu(ColorMenu, Event);
         ColorMenu.showAtMouseEvent(Event);
     }
 
-    OpenHighlightMenu(Event)
+    OpenHighlightMenu(Event: any)
     {
-        const PluginV = this.Plugin ?? this;
+        const PluginV = (this as any).Plugin ?? this;
         const HighlightMenu = new Menu();
-        HighlightMenu.type = "Highlight";
+        (HighlightMenu as any).type = "Highlight";
         PluginV.AddHighlightMenu(HighlightMenu, Event);
         HighlightMenu.showAtMouseEvent(Event);
     }
 
-    OpenRemoveMarkupMenu(Event)
+    OpenRemoveMarkupMenu(Event: any)
     {
-        const PluginV = this.Plugin ?? this;
+        const PluginV = (this as any).Plugin ?? this;
         const EditorV = PluginV.GetEditor();
         if (!EditorV) {
             return;
